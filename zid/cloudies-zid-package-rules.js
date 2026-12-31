@@ -29,7 +29,8 @@ window.__CLOUDIES_ZAFFA_TRAYS__ = Object.freeze({"T1":cloudiesZidAsset("1fc2f6a9
     if (/اقتصادي|بكج\s*20\s*شخص/.test(name)) return 0;
     return /عائلي|فضي/.test(name) ? 1 : Infinity;
   };
-  window.__cloudiesPackageOrderPolicy = { normalize, isPackage, isException, includesTrayCollection, zaffaLimit, weight: () => isException() ? 1 : 2 };
+  const offersZaffaInSummary = () => isPackage() && /عائلي|برونزي/.test(packageName());
+  window.__cloudiesPackageOrderPolicy = { normalize, isPackage, isException, includesTrayCollection, zaffaLimit, offersZaffaInSummary, weight: () => isException() ? 1 : 2 };
 })();
 
 /* CLOUDIES V57 — original Z1–Z30 catalogue */
@@ -2826,6 +2827,15 @@ html body #product-form .custom-field-wrapper:has(> .cloudies-ms-source:only-chi
       return;
     }
 
+    const policy = window.__cloudiesPackageOrderPolicy;
+    const group = canonicalGroupKey(first.groupName || first.cleanTitle);
+    if (policy.offersZaffaInSummary() && group === 'حلى' && !items.some(item => isZaffaName(item.key))) {
+      const storage = findSummaryField();
+      if (storage && !storage.input.disabled && scope.contains(storage.input)) {
+        items.push({key: 'حلى زفة', text: 'حلى زفة', checkboxes: [], qty: 0, ui: null});
+      }
+    }
+
     const pyramidGroup = includedPyramidGroup(first, configs, max);
     if (pyramidGroup && (pyramidGroup.hasCatalogue || pyramidGroup.hasNative)) {
       const amounts = [350, 400, 400, 450, 500, 500, 600, 600, 600];
@@ -4120,6 +4130,9 @@ html body #product-form .custom-field-wrapper:has(> .cloudies-ms-source:only-chi
       /*
         نحفظ تفاصيل التكرار تلقائيًا.
       */
+      if (items.some(item => isZaffaName(item.key))) {
+        wrapper.closest('form')?.dispatchEvent(new Event('cloudies:zaffa-quantity'));
+      }
       syncSummaryField();
     }
 
@@ -29333,7 +29346,9 @@ const boot=()=>{scan();let i=0;const t=setInterval(()=>{scan();if(++i>=24)clearI
     if (field) field.classList.add('zaffa-pair-storage');
 
     function updateVisibility() {
-      const selected = [...form.querySelectorAll('input[type="checkbox"]:checked,input[type="radio"]:checked')].some(control => {
+      const selectedInMenu = [...form.querySelectorAll('.cloudies-ms')]
+        .some(menu => menu.cloudiesGetZaffaQuantity?.() > 0);
+      const selected = selectedInMenu || [...form.querySelectorAll('input[type="checkbox"]:checked,input[type="radio"]:checked')].some(control => {
         const labels = [...(control.labels || [])].map(label => label.textContent);
         const row = window.__CLOUDIES_V53_NATIVE_ROW__?.(control) ||
           control.closest('.custom-field__option,.checkbox-option,.custom-field__item,.custom-checkbox,label,li');
@@ -29363,6 +29378,7 @@ const boot=()=>{scan();let i=0;const t=setInterval(()=>{scan();if(++i>=24)clearI
     }
 
     form.addEventListener('change', updateVisibility);
+    form.addEventListener('cloudies:zaffa-quantity', updateVisibility);
     form.addEventListener('submit', validate, true);
     window.addEventListener('click', event => {
       if (!form.isConnected) return;
